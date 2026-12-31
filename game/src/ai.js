@@ -3,7 +3,7 @@
 // result leaves the best position. Difficulty adds execution error.
 
 import { SHEET, STONE_RADIUS, clamp, distance } from './config.js';
-import { simulateShot, speedForDistance } from './physics.js';
+import { canSweep, simulateShot, speedForDistance } from './physics.js';
 import { distToButton, isFreeGuard, isInHouse, isOutOfPlay, scoreEnd } from './rules.js';
 
 // How good a position is for `team`. Counting stones dominate; guards that
@@ -141,10 +141,11 @@ export function chooseAiShot(stones, team, context, difficulty, random = Math.ra
 
 // Should the AI's sweepers work this stone right now? Sweep a draw that is
 // dying short of the house; leave takeouts and stones already home alone.
+// The hog-to-tee zone gate is the same one the player obeys (canSweep).
 export function aiShouldSweep(shotName, stone) {
   if (!stone.moving) return false;
   const isDraw = /draw|guard|freeze/i.test(shotName);
   if (!isDraw) return false;
   const speed = Math.hypot(stone.vx, stone.vy);
-  return stone.x > SHEET.hogX && stone.x < SHEET.teeX - 30 && speed < 190;
+  return canSweep(stone) && speed < 190;
 }

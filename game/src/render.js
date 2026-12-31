@@ -265,20 +265,21 @@ function drawSheetLines(ctx, state) {
 
 // The swept path: a tapered, layered mist — a teal edge that closes the
 // shape, a white body, and a bright fresh core near the stone — with short
-// broom strokes across it. Width and alpha step down with age so the trail
-// reads as worked ice fading behind the stone, not a uniform ribbon.
+// broom strokes across it. Width and alpha step down fast with age and the
+// whole trail is gone in TRAIL_LIFE seconds: freshly worked ice cooling
+// behind the stone, never a permanent ribbon painted on the sheet.
 export function drawBrushTrail(ctx, state) {
   if (!state.trail || state.trail.length < 2) return;
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const bands = [
-    { maxAge: 1.2, width: 34, alpha: 0.95 },
-    { maxAge: 2.4, width: 32, alpha: 0.86 },
-    { maxAge: 3.6, width: 29, alpha: 0.74 },
-    { maxAge: 4.8, width: 26, alpha: 0.6 },
-    { maxAge: 6.0, width: 22, alpha: 0.45 },
-    { maxAge: 7.2, width: 18, alpha: 0.3 },
+    { maxAge: 0.5, width: 34, alpha: 0.95 },
+    { maxAge: 1.0, width: 31, alpha: 0.8 },
+    { maxAge: 1.5, width: 27, alpha: 0.6 },
+    { maxAge: 2.0, width: 23, alpha: 0.42 },
+    { maxAge: 2.4, width: 19, alpha: 0.26 },
+    { maxAge: 2.8, width: 15, alpha: 0.14 },
   ];
   for (const band of bands) {
     const pts = state.trail.filter((p) => p.age < band.maxAge);
@@ -299,7 +300,7 @@ export function drawBrushTrail(ctx, state) {
     trace();
   }
   // Bright core along the freshest ice, plus a glow at the brooms' head.
-  const fresh = state.trail.filter((p) => p.age < 1.6);
+  const fresh = state.trail.filter((p) => p.age < 0.9);
   if (fresh.length >= 2) {
     ctx.strokeStyle = 'rgba(190,235,255,0.85)';
     ctx.lineWidth = 7;
@@ -320,7 +321,7 @@ export function drawBrushTrail(ctx, state) {
   ctx.lineWidth = 2;
   for (let i = 2; i < state.trail.length; i += 3) {
     const p = state.trail[i];
-    const fade = Math.max(0, 1 - p.age / 7);
+    const fade = Math.max(0, 1 - p.age / 2.8);
     if (fade <= 0) continue;
     const side = i % 4 === 0 ? 1 : -1;
     ctx.strokeStyle = `rgba(120,190,225,${0.32 * fade * p.strength})`;
@@ -440,7 +441,9 @@ function drawStones(ctx, state, time) {
   }
 }
 
-// Two brooms working the ice just ahead of a swept stone.
+// Two brooms working the ice in front of a swept stone: heads well clear
+// of the stone's leading edge, handles reaching back and out to the sides
+// where the sweepers run. Nothing sweeps from behind the stone.
 function drawBrooms(ctx, state, time) {
   const stone = state.slidingStone;
   if (!stone || !state.sweeping) return;
@@ -452,21 +455,21 @@ function drawBrooms(ctx, state, time) {
   const team = TEAMS[stone.team];
   for (const side of [-1, 1]) {
     const sweepPhase = Math.sin(time * 17 + (side > 0 ? 0 : Math.PI));
-    const hx = stone.x + ux * 30 + px * (side * 17 + sweepPhase * 10);
-    const hy = stone.y + uy * 30 + py * (side * 17 + sweepPhase * 10);
+    const hx = stone.x + ux * 42 + px * (side * 15 + sweepPhase * 8);
+    const hy = stone.y + uy * 42 + py * (side * 15 + sweepPhase * 8);
     // Handle reaching back and out, head across the line of travel.
     ctx.strokeStyle = '#6b5138';
     ctx.lineWidth = 3.6;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(hx, hy);
-    ctx.lineTo(hx - ux * 44 + px * side * 30, hy - uy * 44 + py * side * 30);
+    ctx.lineTo(hx - ux * 36 + px * side * 36, hy - uy * 36 + py * side * 36);
     ctx.stroke();
     ctx.save();
     ctx.translate(hx, hy);
     ctx.rotate(Math.atan2(uy, ux));
     ctx.fillStyle = team.handle;
-    roundRect(ctx, -5, -15, 10, 30, 4);
+    roundRect(ctx, -5.5, -16, 11, 32, 4);
     ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
     for (let i = -12; i <= 12; i += 4) ctx.fillRect(3, i, 4, 2);
@@ -665,12 +668,27 @@ function drawSidePanel(ctx, state, time) {
   }
   text(ctx, `${Math.round(stamina * 100)}%`, x + w - 16, y, 13.5, staminaColor, 800, 'right');
   y += 28;
-  const sweepNote = state.sweeping
-    ? 'SWEEPING — faster, straighter'
-    : stamina <= 0.28 && state.phase === 'sliding'
-      ? 'Sweepers are tiring…'
-      : 'SPACE sweeps while it slides';
-  fitText(ctx, sweepNote, x + 16, y, w - 32, 12.5, state.sweeping ? '#7fd4c1' : DIM, 700);
+  // Sweeping rights are hog-to-tee only; the note names the boundary the
+  // stone is in so a held SPACE never feels silently ignored.
+  const sliding = state.phase === 'sliding' && state.slidingStone;
+  let sweepNote = 'SPACE sweeps hog-to-tee only';
+  let sweepNoteColor = DIM;
+  if (state.sweeping) {
+    sweepNote = 'SWEEPING — faster, straighter';
+    sweepNoteColor = '#7fd4c1';
+  } else if (sliding && state.sweepZone === 'past-tee') {
+    sweepNote = 'Past the tee — sweeping off';
+    sweepNoteColor = state.sweepHeld ? '#ffb35c' : DIM;
+  } else if (sliding && state.sweepZone === 'before-hog' && state.sweepHeld) {
+    sweepNote = 'Sweeping opens at the hog line';
+    sweepNoteColor = '#ffb35c';
+  } else if (sliding && stamina <= 0 && state.sweepHeld) {
+    sweepNote = 'Sweepers spent — no sweep left';
+    sweepNoteColor = '#ff8a96';
+  } else if (sliding && stamina <= 0.28) {
+    sweepNote = 'Sweepers are tiring…';
+  }
+  fitText(ctx, sweepNote, x + 16, y, w - 32, 12.5, sweepNoteColor, 700);
   y += 28;
 
   // Who is counting right now, and which AI you are facing.
@@ -865,7 +883,8 @@ function drawHelp(ctx, state) {
     ['Curl', 'A / D (or the Curl buttons) choose which way the stone bends.'],
     ['Throw', 'Hold mouse or SPACE: the weight meter fills. Release to deliver.'],
     ['Sweep', 'Hold SPACE (or mouse) while it slides: faster ice, straighter line,'],
-    ['', 'but your sweepers tire. Let go to let the stone curl.'],
+    ['', 'but only between hog line and tee line, and your sweepers tire.'],
+    ['', 'Past the tee sweeping stops. Let go to let the stone curl.'],
     ['Scoring', 'Only the team closest to the button scores, one per stone inside'],
     ['', 'the opponent\u2019s best. Blank end: hammer stays put.'],
     ['Rules', 'Stones must cross the hog line; through the back line is out.'],
@@ -874,8 +893,8 @@ function drawHelp(ctx, state) {
     ['Keys', 'P pause · H help · M mute · R restart match · Enter confirm.'],
   ];
   rows.forEach(([key, line], i) => {
-    text(ctx, key, 330, 192 + i * 36, 16, '#ffcf3f', 800);
-    text(ctx, line, 430, 192 + i * 36, 15.5, '#dbe8f6', 500);
+    text(ctx, key, 330, 188 + i * 33, 16, '#ffcf3f', 800);
+    text(ctx, line, 430, 188 + i * 33, 15.5, '#dbe8f6', 500);
   });
   text(ctx, 'Press H or click anywhere to close', 640, 592, 14, DIM, 600, 'center');
 }

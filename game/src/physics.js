@@ -24,6 +24,24 @@ export function stoneSpeed(stone) {
   return Math.hypot(stone.vx, stone.vy);
 }
 
+// Where a stone sits for sweeping rights. Sweepers may only work their own
+// moving stone between the hog line and the tee line: before the hog line
+// the stone is still in the thrower's hands, past the tee line sweeping
+// rights pass to the other team, so here it simply stops.
+export function sweepZone(stone) {
+  if (!stone || !stone.inPlay) return 'out';
+  if (stoneSpeed(stone) <= 24) return 'stopped';
+  if (stone.x <= SHEET.hogX) return 'before-hog';
+  if (stone.x >= SHEET.teeX) return 'past-tee';
+  return 'live';
+}
+
+// The one gate every sweeper obeys — player, AI and simulations alike:
+// live zone, stone actually travelling, sweepers not spent.
+export function canSweep(stone, stamina = 1) {
+  return stamina > 0 && sweepZone(stone) === 'live';
+}
+
 // Sideways acceleration from rotation. A real stone curls more as it slows,
 // which is what lets a draw bend around a guard late in its travel.
 export function curlAcceleration(speed, sweeping) {
@@ -138,7 +156,7 @@ export function simulateShot(stones, shot, options = {}) {
   let t = 0;
   for (let step = 0; step < 60 * 14; step++) {
     t += dt;
-    const sweeping = sweepPlan ? sweepPlan(shooter, t) : false;
+    const sweeping = sweepPlan ? sweepPlan(shooter, t) && canSweep(shooter) : false;
     for (const stone of sim) {
       if (stone.inPlay && stoneSpeed(stone) > 0) {
         stepStone(stone, dt, stone === shooter && sweeping, iceFactor);

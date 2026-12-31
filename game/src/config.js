@@ -21,6 +21,9 @@ export const SHEET = {
 };
 
 export const STONE_RADIUS = 19;
+// Swept ice is transient: the brush trail fades out completely in this
+// many seconds, so it reads as freshly worked ice, never a permanent mark.
+export const TRAIL_LIFE = 2.8;
 export const STONES_PER_END = 8;
 
 export const TEAMS = [

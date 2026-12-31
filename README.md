@@ -27,7 +27,9 @@ HTML, CSS and ES modules.
   through the Guard, Draw, Takeout and Peel zones. Release to deliver.
 - **Sweep** — hold `Space` (or the mouse) while the stone slides.
   Sweeping warms the ice: the stone runs farther and holds a straighter
-  line, leaving a visible brush trail — but your sweepers tire.
+  line, leaving a brush trail that fades as the ice cools — but your
+  sweepers tire, and sweeping only counts between the hog line and the
+  tee line. Past the tee, sweeping stops.
 - **Pause / help / mute / restart** — `P`, `H`, `M`, `R`. `Enter` confirms.
 
 ## The rules, as played
@@ -41,6 +43,9 @@ HTML, CSS and ES modules.
 - Stones must fully cross the **hog line** (unless they strike a stone
   already in play); a stone fully past the **back line**, or touching a
   side line, comes off.
+- **Sweeping rights**: brooms work in front of the stone, only while it
+  travels between hog line and tee line, and only until the sweepers
+  are spent. The AI's sweepers obey exactly the same gate.
 - **Free guard zone (five-rock rule)**: during the first five stones of
   an end, an opponent guard between hog line and house cannot be
   removed — knock one out and it is restored while your stone comes

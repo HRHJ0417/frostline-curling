@@ -13,7 +13,8 @@ function stoneAt(team, x, y, angle = 0.6) {
   return stone;
 }
 
-// A swept path along a gentle curve, freshest at the stone.
+// A swept path along a gentle curve, freshest at the stone. Ages span the
+// trail's short life, so the tail is already cooling into the ice.
 function brushTrail(fromX, fromY, controlX, controlY, toX, toY, strength = 1) {
   const points = [];
   const steps = 42;
@@ -21,7 +22,7 @@ function brushTrail(fromX, fromY, controlX, controlY, toX, toY, strength = 1) {
     const t = i / steps;
     const x = (1 - t) * (1 - t) * fromX + 2 * (1 - t) * t * controlX + t * t * toX;
     const y = (1 - t) * (1 - t) * fromY + 2 * (1 - t) * t * controlY + t * t * toY;
-    points.push({ x, y, age: (1 - t) * 4.6, strength });
+    points.push({ x, y, age: (1 - t) * 2.4, strength });
   }
   return points;
 }
@@ -37,7 +38,7 @@ export function demoPosition(state) {
     stoneAt(1, 652, 428, 2.1),
   ];
   state.trail = brushTrail(SHEET.hackX + 30, 372, 420, 330, 612, 350, 0.8);
-  state.thrownCount = 6;
+  state.thrownCount = 0;
   state.stonesLeft = [8, 8];
 }
 
@@ -55,6 +56,9 @@ function base(state) {
   state.help = false;
   state.paused = false;
   state.sweepStamina = 0.72;
+  state.sweeping = false;
+  state.sweepHeld = false;
+  state.sweepZone = 'idle';
   state.difficultyName = 'Pro';
   state.nextStone = null;
   state.slidingStone = null;
@@ -96,7 +100,9 @@ function coverScene(state) {
   ];
   state.slidingStone = sliding;
   state.sweeping = true;
-  state.trail = brushTrail(SHEET.hackX + 26, 386, 360, 438, 560, 404, 1);
+  state.sweepHeld = true;
+  state.sweepZone = 'live';
+  state.trail = brushTrail(SHEET.hackX + 26, 386, 360, 438, 592, 402, 1);
   markCounting(state);
 }
 
@@ -109,9 +115,9 @@ function aimScene(state) {
   state.hammer = 1;
   state.scores = [2, 2];
   state.endScores = [[2, 0], [0, 2]];
-  state.thrownCount = 9;
+  state.thrownCount = 10;
   state.currentTeam = 0;
-  state.stonesLeft = [3, 4];
+  state.stonesLeft = [3, 3];
   state.turnLabel = 'Crimson to throw';
   state.shotCall = 'Skip calls: draw around guard';
   state.message = 'Draw around the guard — weight is everything.';
@@ -143,9 +149,9 @@ function takeoutScene(state) {
   state.hammer = 0;
   state.scores = [3, 4];
   state.endScores = [[1, 0, 2], [0, 3, 1]];
-  state.thrownCount = 11;
+  state.thrownCount = 12;
   state.currentTeam = 0;
-  state.stonesLeft = [2, 3];
+  state.stonesLeft = [2, 2];
   state.turnLabel = 'Crimson to throw';
   state.shotCall = 'Skip calls: takeout and stay';
   state.message = 'Takeout weight — and the shooter stays!';

@@ -3,10 +3,12 @@
 // hammer to the team that did not score, blank ends keep the hammer.
 
 import {
-  BUTTONS, DIFFICULTIES, SHEET, SHOT, STAGE, TEAMS,
+  BUTTONS, DIFFICULTIES, SHEET, SHOT, STAGE, TEAMS, TRAIL_LIFE,
   clamp, powerForSpeed, speedForPower,
 } from './config.js';
-import { collideAll, makeStone, simulateShot, stepStone, stoneSpeed } from './physics.js';
+import {
+  canSweep, collideAll, makeStone, simulateShot, stepStone, stoneSpeed, sweepZone,
+} from './physics.js';
 import {
   applyFreeGuardRule, describeShot, hammerAfterEnd, scoreEnd,
   settleShot, snapshotPositions,
@@ -37,6 +39,8 @@ const state = {
   power: 0,
   chargeDir: 1,
   sweeping: false,
+  sweepHeld: false, // sweepers called for, whether the zone allows it or not
+  sweepZone: 'idle',
   sweepStamina: 1,
   trail: [],
   particles: [],
@@ -110,6 +114,8 @@ function setupTurn() {
   state.currentTeam = state.thrownCount % 2 === 0 ? firstTeam : 1 - firstTeam;
   state.power = 0;
   state.sweeping = false;
+  state.sweepHeld = false;
+  state.sweepZone = 'idle';
   state.sweepStamina = 1;
   state.slidingStone = null;
   const team = TEAMS[state.currentTeam];
@@ -175,6 +181,8 @@ function finishShot() {
   const teamName = TEAMS[thrown.team].name;
   state.message = guardRuling || describeShot(state.stones, thrown, removed, teamName);
   state.sweeping = false;
+  state.sweepHeld = false;
+  state.sweepZone = 'idle';
   audio.updateSlide(0, false);
 
   const knockedOut = removed.filter((r) => r.stone.team !== thrown.team).length;
@@ -284,7 +292,7 @@ function update(dt) {
   for (const ring of state.shockwaves) ring.age += dt;
   state.shockwaves = state.shockwaves.filter((r) => r.age < 0.6);
   for (const point of state.trail) point.age += dt;
-  state.trail = state.trail.filter((p) => p.age < 7.2);
+  state.trail = state.trail.filter((p) => p.age < TRAIL_LIFE);
 
   if (state.paused || state.help) return;
 
@@ -317,10 +325,15 @@ function update(dt) {
 
 function updateSliding(dt) {
   const thrown = state.slidingStone;
+  // Sweeping rights: only between hog line and tee line, only while the
+  // stone travels, only while the sweepers have legs. Outside that the
+  // call is heard (the panel says why) but the ice does not change.
+  state.sweepZone = sweepZone(thrown);
   const wantSweep = thrown.team === 0
-    ? held.sweep && state.sweepStamina > 0
+    ? held.sweep
     : aiShouldSweep(thrown.callName || '', thrown);
-  state.sweeping = wantSweep && stoneSpeed(thrown) > 24;
+  state.sweepHeld = wantSweep;
+  state.sweeping = wantSweep && canSweep(thrown, state.sweepStamina);
   if (state.sweeping) {
     state.sweepStamina = Math.max(0, state.sweepStamina - dt * 0.3);
     trailTimer -= dt;
@@ -491,6 +504,8 @@ function toTitle() {
   state.message = 'Welcome to Frostline Arena.';
   state.power = 0;
   state.sweeping = false;
+  state.sweepHeld = false;
+  state.sweepZone = 'idle';
   state.banner = null;
   state.countingIds = [];
   demoPosition(state);
