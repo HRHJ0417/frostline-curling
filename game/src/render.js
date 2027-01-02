@@ -32,7 +32,7 @@ export const TITLE_BUTTONS = [
   { id: 'difficulty', label: 'Difficulty', x: 150, y: 484, w: 160, h: 40 },
   { id: 'start', label: '▶  Start match', x: 322, y: 484, w: 164, h: 40 },
 ];
-export const NEXT_BUTTON = { id: 'next', label: 'Next end ▸', x: 150, y: 470, w: 170, h: 44 };
+export const NEXT_BUTTON = { id: 'next', label: 'Next end ▸', x: 100, y: 428, w: 170, h: 44 };
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -119,9 +119,9 @@ export function drawSheet(ctx, state) {
 
   // Ice surface: cold blue-grey, lighter toward the house, never pure white.
   const ice = ctx.createLinearGradient(left, top, right, bottom);
-  ice.addColorStop(0, '#c9dcea');
-  ice.addColorStop(0.45, '#dcebf5');
-  ice.addColorStop(1, '#c3d9ec');
+  ice.addColorStop(0, '#b7d0e6');
+  ice.addColorStop(0.45, '#d3e5f2');
+  ice.addColorStop(1, '#aecbe4');
   roundRect(ctx, left, top, right - left, bottom - top, 10);
   ctx.fillStyle = ice;
   ctx.fill();
@@ -154,9 +154,9 @@ export function drawSheet(ctx, state) {
   // Arena watermark frozen into the ice, kept faint and clear of the hog
   // line so it never fights the lines that matter.
   ctx.save();
-  ctx.translate(186, centerY);
+  ctx.translate(172, centerY);
   ctx.rotate(-Math.PI / 2);
-  text(ctx, 'FROSTLINE ARENA', 0, 0, 26, 'rgba(70,120,175,0.11)', 900, 'center');
+  text(ctx, 'FROSTLINE ARENA', 0, 0, 26, 'rgba(70,120,175,0.06)', 900, 'center');
   ctx.restore();
   text(ctx, 'AURORA ICE', left + 58, bottom - 22, 12, 'rgba(70,120,175,0.55)', 800, 'center');
   ctx.restore();
@@ -169,7 +169,7 @@ export function drawSheet(ctx, state) {
 
 function drawHouse(ctx) {
   const { teeX, centerY, ringRadii } = SHEET;
-  const ringColors = ['#2456c8', '#f4f8fc', '#c81f36', '#f4f8fc'];
+  const ringColors = ['#2456c8', '#f4f8fc', '#a8122a', '#f4f8fc'];
   // Soft shadow under the painted rings.
   ctx.beginPath();
   ctx.arc(teeX, centerY + 5, ringRadii[0] + 4, 0, Math.PI * 2);
@@ -189,6 +189,13 @@ function drawHouse(ctx) {
     ctx.lineWidth = 1.6;
     ctx.stroke();
   }
+  // Signature aurora rim: one teal ring outside the painted house, the
+  // mark that makes a Frostline sheet recognisable at thumbnail size.
+  ctx.beginPath();
+  ctx.arc(teeX, centerY, ringRadii[0] + 7, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(24,184,196,0.78)';
+  ctx.lineWidth = 4.2;
+  ctx.stroke();
   // The button itself: a bright pin at the exact centre, labelled below
   // the house so a first-time viewer knows what everyone is aiming at.
   ctx.beginPath();
@@ -292,7 +299,7 @@ export function drawBrushTrail(ctx, state) {
       ctx.stroke();
     };
     // Teal edge closes the trail against the pale ice.
-    ctx.strokeStyle = `rgba(46,140,170,${band.alpha * 0.38 * strength})`;
+    ctx.strokeStyle = `rgba(10,190,210,${band.alpha * 0.95 * strength})`;
     ctx.lineWidth = band.width + 7;
     trace();
     ctx.strokeStyle = `rgba(255,255,255,${band.alpha * strength})`;
@@ -302,18 +309,29 @@ export function drawBrushTrail(ctx, state) {
   // Bright core along the freshest ice, plus a glow at the brooms' head.
   const fresh = state.trail.filter((p) => p.age < 0.9);
   if (fresh.length >= 2) {
-    ctx.strokeStyle = 'rgba(190,235,255,0.85)';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(fresh[0].x, fresh[0].y);
-    for (const p of fresh.slice(1)) ctx.lineTo(p.x, p.y);
-    ctx.stroke();
+    // Aurora halo under a near-white core: the swept line stays the cover's
+    // signature hook even at contact-sheet thumbnail size.
+    const traceFresh = () => {
+      ctx.beginPath();
+      ctx.moveTo(fresh[0].x, fresh[0].y);
+      for (const p of fresh.slice(1)) ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    };
+    ctx.strokeStyle = 'rgba(64,224,255,0.38)';
+    ctx.lineWidth = 21;
+    traceFresh();
+    ctx.strokeStyle = 'rgba(190,252,255,1)';
+    ctx.lineWidth = 13;
+    traceFresh();
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.lineWidth = 5.5;
+    traceFresh();
     const head = fresh[fresh.length - 1];
-    const glow = ctx.createRadialGradient(head.x, head.y, 2, head.x, head.y, 30);
-    glow.addColorStop(0, 'rgba(255,255,255,0.75)');
+    const glow = ctx.createRadialGradient(head.x, head.y, 2, head.x, head.y, 38);
+    glow.addColorStop(0, 'rgba(255,255,255,0.9)');
     glow.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.beginPath();
-    ctx.arc(head.x, head.y, 30, 0, Math.PI * 2);
+    ctx.arc(head.x, head.y, 38, 0, Math.PI * 2);
     ctx.fillStyle = glow;
     ctx.fill();
   }
@@ -342,6 +360,22 @@ export function drawStone(ctx, stone, time, highlighted) {
   ctx.fillStyle = 'rgba(25,50,85,0.35)';
   ctx.fill();
 
+  // Motion ghosts behind a fast stone: a takeout reads as impact, not a
+  // static arrangement, even in a single still frame.
+  const speed = Math.hypot(stone.vx || 0, stone.vy || 0);
+  if (stone.moving && speed > 130) {
+    const ux = stone.vx / speed;
+    const uy = stone.vy / speed;
+    for (let i = 3; i >= 1; i--) {
+      ctx.beginPath();
+      ctx.arc(stone.x - ux * i * 15, stone.y - uy * i * 15, r - i * 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${0.1 - i * 0.02})`;
+      ctx.fill();
+      ctx.strokeStyle = team.handle + '55';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
   const body = ctx.createRadialGradient(stone.x - 6, stone.y - 7, 3, stone.x, stone.y, r);
   body.addColorStop(0, '#f2f5f8');
   body.addColorStop(0.55, '#c3ccd6');
@@ -356,9 +390,9 @@ export function drawStone(ctx, stone, time, highlighted) {
   ctx.lineWidth = 3;
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(stone.x, stone.y, r - 2.4, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-  ctx.lineWidth = 1.6;
+  ctx.arc(stone.x, stone.y, r - 2.6, 0, Math.PI * 2);
+  ctx.strokeStyle = stone.team === 0 ? 'rgba(255,255,255,0.98)' : 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = stone.team === 0 ? 2.8 : 1.8;
   ctx.stroke();
 
   // Granite speckle, stable per stone.
@@ -407,11 +441,15 @@ export function drawStone(ctx, stone, time, highlighted) {
   if (highlighted) {
     // Counting stones wear a double gold ring, pulsing gently.
     const pulse = 1 + Math.sin(time * 4) * 0.05;
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,190,40,0.9)';
+    ctx.shadowBlur = 12;
     ctx.beginPath();
     ctx.arc(stone.x, stone.y, (r + 7) * pulse, 0, Math.PI * 2);
     ctx.strokeStyle = '#ffcf3f';
-    ctx.lineWidth = 3.6;
+    ctx.lineWidth = 4.6;
     ctx.stroke();
+    ctx.restore();
     ctx.beginPath();
     ctx.arc(stone.x, stone.y, (r + 12) * pulse, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(255,207,63,0.45)';
@@ -478,21 +516,43 @@ function drawBrooms(ctx, state, time) {
 }
 
 function drawParticles(ctx, state) {
+  ctx.save();
+  ctx.lineCap = 'round';
   for (const p of state.particles || []) {
     const fade = Math.max(0, 1 - p.age / p.life);
+    if (p.vx || p.vy) {
+      // Ice-shard streak along the particle's flight, so the burst has
+      // direction at thumbnail size, not just dots.
+      ctx.beginPath();
+      ctx.moveTo(p.x - (p.vx || 0) * 0.045, p.y - (p.vy || 0) * 0.045);
+      ctx.lineTo(p.x, p.y);
+      ctx.strokeStyle = p.color.replace('A', String(1 * fade));
+      ctx.lineWidth = Math.max(1.9, p.r * 1.05 * fade);
+      ctx.stroke();
+    }
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.r * fade + 0.6, 0, Math.PI * 2);
-    ctx.fillStyle = p.color.replace('A', String(0.85 * fade));
+    ctx.fillStyle = p.color.replace('A', String(1 * fade));
     ctx.fill();
   }
   for (const ring of state.shockwaves || []) {
     const fade = Math.max(0, 1 - ring.age / 0.55);
+    const radius = 12 + ring.age * 190;
     ctx.beginPath();
-    ctx.arc(ring.x, ring.y, 12 + ring.age * 190, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(255,255,255,${0.65 * fade})`;
-    ctx.lineWidth = 3;
+    ctx.arc(ring.x, ring.y, radius, 0, Math.PI * 2);
+    ctx.shadowColor = 'rgba(255,255,255,0.85)';
+    ctx.shadowBlur = 9;
+    ctx.strokeStyle = `rgba(255,255,255,${0.95 * fade})`;
+    ctx.lineWidth = 5.6;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(ring.x, ring.y, radius * 0.62, 0, Math.PI * 2);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = `rgba(255,207,63,${0.7 * fade})`;
+    ctx.lineWidth = 3.5;
     ctx.stroke();
   }
+  ctx.restore();
 }
 
 // Aim line, predicted curl path and the ghost of where the stone should rest.
@@ -502,9 +562,9 @@ function drawAimGuide(ctx, state, time) {
   if (!aim) return;
   const team = TEAMS[state.currentTeam];
   ctx.save();
-  ctx.setLineDash([9, 8]);
-  ctx.strokeStyle = 'rgba(20,60,110,0.75)';
-  ctx.lineWidth = 2.6;
+  ctx.setLineDash([10, 7]);
+  ctx.strokeStyle = 'rgba(14,52,104,0.9)';
+  ctx.lineWidth = 4.4;
   ctx.beginPath();
   ctx.moveTo(SHEET.hackX, SHEET.centerY);
   ctx.lineTo(aim.x, aim.y);
@@ -529,18 +589,32 @@ function drawAimGuide(ctx, state, time) {
     for (let i = 2; i < pts.length; i += 2) {
       const fade = 1 - i / pts.length;
       ctx.beginPath();
-      ctx.arc(pts[i].x, pts[i].y, 3.4, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(20,70,140,${0.15 + 0.6 * fade})`;
+      ctx.arc(pts[i].x, pts[i].y, 5.6, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(8,150,200,${0.45 + 0.55 * fade})`;
       ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
     }
     const rest = pts[pts.length - 1];
+    // Resting ghost in the aurora signature colour over a dark backing
+    // ring, so it survives the red/blue house boundary at small sizes.
     ctx.beginPath();
-    ctx.arc(rest.x, rest.y, STONE_RADIUS, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(20,70,140,0.55)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([5, 5]);
+    ctx.arc(rest.x, rest.y, STONE_RADIUS + 2, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(10,40,80,0.85)';
+    ctx.lineWidth = 6;
+    ctx.setLineDash([7, 5]);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rest.x, rest.y, STONE_RADIUS + 2, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(24,216,232,0.98)';
+    ctx.lineWidth = 3.8;
     ctx.stroke();
     ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(rest.x, rest.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(24,216,232,0.95)';
+    ctx.fill();
   }
 
   // Curl direction arrow beside the hack.
@@ -588,9 +662,9 @@ function drawTopBar(ctx, state) {
 
   // Score right, team-coloured.
   text(ctx, TEAMS[0].name.toUpperCase(), 1006, 30, 15, TEAMS[0].handleLight, 800, 'right');
-  text(ctx, String(state.scores[0]), 1046, 46, 40, INK, 900, 'center');
+  text(ctx, String(state.scores[0]), 1046, 46, 44, INK, 900, 'center');
   text(ctx, '—', 1082, 46, 30, DIM, 700, 'center');
-  text(ctx, String(state.scores[1]), 1118, 46, 40, INK, 900, 'center');
+  text(ctx, String(state.scores[1]), 1118, 46, 44, INK, 900, 'center');
   text(ctx, TEAMS[1].name.toUpperCase(), 1158, 30, 15, TEAMS[1].handleLight, 800, 'left');
   text(ctx, state.phase === 'title' ? 'vs the AI skip' : `Stone ${Math.min(state.thrownCount + (['sliding', 'settle'].includes(state.phase) ? 0 : 1), 16)} of 16`, 1158, 58, 13, DIM, 600, 'left');
 }
@@ -644,10 +718,10 @@ function drawSidePanel(ctx, state, time) {
 
   // Curl choice and sweep stamina on two quiet rows; the stamina bar
   // changes colour as the sweepers tire and pulses while sweeping.
-  text(ctx, `Curl ${state.curlSpin > 0 ? '↻ down-sheet' : '↺ up-sheet'}`, x + 16, y, 14.5, INK, 700);
-  text(ctx, 'A / D', x + w - 16, y, 12.5, DIM, 600, 'right');
+  text(ctx, `Curl ${state.curlSpin > 0 ? '↻ down-sheet' : '↺ up-sheet'}`, x + 16, y, 14.5, '#c7d6e8', 700);
+  text(ctx, 'A / D', x + w - 16, y, 12.5, 'rgba(157,180,204,0.55)', 600, 'right');
   y += 26;
-  text(ctx, 'Sweep', x + 16, y, 14.5, INK, 700);
+  text(ctx, 'Sweep', x + 16, y, 14.5, '#c7d6e8', 700);
   const stamina = Math.max(0, Math.min(1, state.sweepStamina));
   const barX = x + 72;
   const barW = w - 124;
@@ -672,7 +746,7 @@ function drawSidePanel(ctx, state, time) {
   // stone is in so a held SPACE never feels silently ignored.
   const sliding = state.phase === 'sliding' && state.slidingStone;
   let sweepNote = 'SPACE sweeps hog-to-tee only';
-  let sweepNoteColor = DIM;
+  let sweepNoteColor = 'rgba(157,180,204,0.6)';
   if (state.sweeping) {
     sweepNote = 'SWEEPING — faster, straighter';
     sweepNoteColor = '#7fd4c1';
@@ -696,16 +770,16 @@ function drawSidePanel(ctx, state, time) {
     .map((id) => state.stones.find((s) => s.id === id))
     .filter(Boolean);
   roundRect(ctx, x + 14, y, w - 28, 36, 10);
-  ctx.fillStyle = 'rgba(255,207,63,0.10)';
+  ctx.fillStyle = 'rgba(255,207,63,0.19)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,207,63,0.4)';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(255,207,63,0.8)';
+  ctx.lineWidth = 1.9;
   ctx.stroke();
   const countingText = counting.length
     ? `◎ Counting: ${TEAMS[counting[0].team].name} ×${counting.length}`
     : '◎ Counting: nobody yet';
-  fitText(ctx, countingText, x + 26, y + 18, w - 118, 14.5, '#ffcf3f', 800);
-  text(ctx, `AI ${state.difficultyName}`, x + w - 26, y + 18, 12.5, DIM, 700, 'right');
+  fitText(ctx, countingText, x + 26, y + 18, w - 118, 15.5, '#ffd94d', 900);
+  text(ctx, `AI ${state.difficultyName}`, x + w - 26, y + 18, 12.5, 'rgba(157,180,204,0.6)', 700, 'right');
 
   for (const button of BUTTONS) {
     const active =
@@ -714,13 +788,13 @@ function drawSidePanel(ctx, state, time) {
       (button.id === 'sweep' && state.sweeping) ||
       (button.id === 'sound' && !state.muted);
     roundRect(ctx, button.x, button.y, button.w, button.h, 9);
-    ctx.fillStyle = active ? '#2456c8' : 'rgba(255,255,255,0.08)';
+    ctx.fillStyle = active ? 'rgba(36,86,200,0.68)' : 'rgba(255,255,255,0.035)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(140,185,235,0.5)';
+    ctx.strokeStyle = 'rgba(140,185,235,0.32)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
     const label = button.id === 'sound' ? (state.muted ? 'Muted' : 'Sound') : button.label;
-    text(ctx, label, button.x + button.w / 2, button.y + button.h / 2, 13.5, INK, 700, 'center');
+    text(ctx, label, button.x + button.w / 2, button.y + button.h / 2, 13.5, active ? INK : '#aebfd4', 700, 'center');
   }
 }
 
@@ -737,21 +811,21 @@ function drawScoreTable(ctx, state, x, y) {
     }
     text(ctx, String(e + 1), cx, y, 12, DIM, 700, 'center');
   }
-  text(ctx, 'TOT', x + 44 + ends * colW + 16, y, 12, DIM, 800, 'center');
+  text(ctx, 'TOT', x + 44 + ends * colW + 16, y, 12.5, INK, 900, 'center');
   TEAMS.forEach((team, row) => {
     const ry = y + 24 + row * 24;
     text(ctx, team.short, x + 4, ry, 13.5, team.ink, 800);
     for (let e = 0; e < ends; e++) {
       const v = state.endScores[row][e];
-      text(ctx, v === undefined ? '·' : String(v), x + 44 + e * colW + colW / 2, ry, 14, INK, 700, 'center');
+      text(ctx, v === undefined ? '·' : String(v), x + 44 + e * colW + colW / 2, ry, 14.5, '#dceaf8', 800, 'center');
     }
-    text(ctx, String(state.scores[row]), x + 44 + ends * colW + 16, ry, 16, INK, 900, 'center');
+    text(ctx, String(state.scores[row]), x + 44 + ends * colW + 16, ry, 17.5, '#ffffff', 900, 'center');
   });
 }
 
 // Weight meter with the named shot zones a skip calls.
 function drawPowerMeter(ctx, state, x, y, w) {
-  text(ctx, state.phase === 'charging' ? 'WEIGHT — release to throw!' : 'WEIGHT — hold & release', x, y, 13, DIM, 800);
+  text(ctx, state.phase === 'charging' ? 'WEIGHT — release to throw!' : 'WEIGHT — hold & release', x, y, 13.5, INK, 900);
   const barY = y + 16;
   const barH = 26;
   roundRect(ctx, x, barY, w, barH, 8);
@@ -760,7 +834,7 @@ function drawPowerMeter(ctx, state, x, y, w) {
   SHOT.zones.forEach((zone, i) => {
     ctx.fillStyle = zone.color + '55';
     ctx.fillRect(x + zone.from * w, barY + 2, (zone.to - zone.from) * w, barH - 4);
-    text(ctx, zone.name, x + ((zone.from + zone.to) / 2) * w, barY + barH + 12 + (i % 2) * 13, 11, zone.color, 700, 'center');
+    text(ctx, zone.name, x + ((zone.from + zone.to) / 2) * w + [-5, 7, 0, 0][i], barY + barH + 14, 10.5, zone.color, 800, 'center');
   });
   const power = Math.max(0, Math.min(1, state.power));
   if (power > 0) {
@@ -778,12 +852,9 @@ function drawPowerMeter(ctx, state, x, y, w) {
 }
 
 function drawMessageBar(ctx, state) {
-  text(ctx, state.message || '', SHEET.left + 4, 692, 19, INK, 700);
-  text(
-    ctx,
-    'Mouse aim · hold & release: throw · SPACE: sweep · A/D curl · P pause · H help · M mute',
-    STAGE.width - 44, 692, 12.5, DIM, 600, 'right',
-  );
+  // One broadcast line only. The full controls list lives in Help (H);
+  // as 11px footer text it was pure noise at thumbnail size.
+  text(ctx, state.message || '', SHEET.left + 4, 692, 20, INK, 700);
 }
 
 function drawBanner(ctx, state, time) {
@@ -793,15 +864,15 @@ function drawBanner(ctx, state, time) {
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
   const cx = (SHEET.left + SHEET.right) / 2;
-  ctx.font = `900 54px ${FONT}`;
+  ctx.font = `900 44px ${FONT}`;
   const w = ctx.measureText(state.banner.text).width + 64;
-  roundRect(ctx, cx - w / 2, 150, w, 76, 18);
+  roundRect(ctx, cx - w / 2, 126, w, 62, 18);
   ctx.fillStyle = 'rgba(10,24,44,0.88)';
   ctx.fill();
   ctx.strokeStyle = state.banner.color || '#ffcf3f';
   ctx.lineWidth = 2.6;
   ctx.stroke();
-  text(ctx, state.banner.text, cx, 189, 54, state.banner.color || '#ffcf3f', 900, 'center');
+  text(ctx, state.banner.text, cx, 158, 44, state.banner.color || '#ffcf3f', 900, 'center');
   ctx.restore();
 }
 
@@ -843,22 +914,24 @@ function drawTitle(ctx, state) {
 
 function drawEndCard(ctx, state) {
   const matchOver = state.phase === 'matchEnd';
-  roundRect(ctx, 96, 168, 472, matchOver ? 380 : 348, 22);
+  // Compact card parked over the empty hack end of the sheet, so the
+  // house and its gold-ringed counting stones stay fully in frame.
+  roundRect(ctx, 68, 196, 372, matchOver ? 330 : 292, 22);
   ctx.fillStyle = 'rgba(11,25,45,0.94)';
   ctx.fill();
   ctx.strokeStyle = '#ffcf3f';
   ctx.lineWidth = 2.2;
   ctx.stroke();
-  text(ctx, state.endTitle, 128, 216, 27, INK, 900);
-  text(ctx, state.endDetail, 128, 254, 16, '#cfe0f2', 600);
-  text(ctx, `Crimson ${state.scores[0]}  —  ${state.scores[1]} Gold`, 128, 302, 25, '#ffcf3f', 900);
+  fitText(ctx, state.endTitle, 100, 240, 322, 26, INK, 900);
+  fitText(ctx, state.endDetail, 100, 276, 322, 15.5, '#cfe0f2', 600);
+  text(ctx, `Crimson ${state.scores[0]}  —  ${state.scores[1]} Gold`, 100, 320, 25, '#ffcf3f', 900);
   if (!matchOver) {
     const hammerTeam = TEAMS[state.hammer];
-    hammerIcon(ctx, 140, 348, 0.9, hammerTeam.handle);
-    text(ctx, `Hammer next end: ${hammerTeam.name}`, 164, 350, 16.5, hammerTeam.ink, 800);
-    text(ctx, 'Gold rings mark the counting stones.', 128, 388, 14.5, DIM, 600);
+    hammerIcon(ctx, 112, 362, 0.9, hammerTeam.handle);
+    text(ctx, `Hammer next end: ${hammerTeam.name}`, 136, 364, 16.5, hammerTeam.ink, 800);
+    text(ctx, 'Gold rings mark the counting stones.', 100, 396, 14.5, DIM, 600);
   } else {
-    text(ctx, state.endDetail2 || '', 128, 350, 16, '#cfe0f2', 600);
+    fitText(ctx, state.endDetail2 || '', 100, 364, 356, 15.5, '#cfe0f2', 600);
   }
   const label = matchOver ? 'Play again ▸' : NEXT_BUTTON.label;
   roundRect(ctx, NEXT_BUTTON.x, NEXT_BUTTON.y, NEXT_BUTTON.w, NEXT_BUTTON.h, 12);

@@ -3,9 +3,11 @@
 
 export const STAGE = { width: 1280, height: 720 };
 
-// Geometry tuned so the house and stones carry the frame: the hog line
-// sits closer to the hack (less empty ice on the left) and the house
-// rings are large, with the back line tangent to the twelve-foot.
+// Geometry tuned so the house and stones carry the frame (broadcast
+// framing): the tee sits left of centre and the house rings are large,
+// so the target — not empty ice — is the first thing a glance catches,
+// with the back line tangent to the twelve-foot. Draw weight still
+// lands mid-Draw-zone: hack-to-button is 650px, needing ~260px/s.
 export const SHEET = {
   left: 44,
   top: 98,
@@ -13,14 +15,14 @@ export const SHEET = {
   bottom: 662,
   centerY: 380,
   hackX: 118,
-  hogX: 292,
-  teeX: 812,
-  backX: 952,
-  houseRadius: 140,
-  ringRadii: [140, 93, 47, 17],
+  hogX: 272,
+  teeX: 768,
+  backX: 926,
+  houseRadius: 158,
+  ringRadii: [158, 105, 53, 19],
 };
 
-export const STONE_RADIUS = 19;
+export const STONE_RADIUS = 21;
 // Swept ice is transient: the brush trail fades out completely in this
 // many seconds, so it reads as freshly worked ice, never a permanent mark.
 export const TRAIL_LIFE = 2.8;
@@ -33,7 +35,7 @@ export const TEAMS = [
     short: 'CRI',
     handle: '#d7263d',
     handleDark: '#8f1224',
-    handleLight: '#ff7a8a',
+    handleLight: '#ff8a96',
     ink: '#ffd9de',
   },
   {

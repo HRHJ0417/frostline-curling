@@ -371,7 +371,7 @@ function updateSliding(dt) {
 
 function spawnImpact(x, y, strength) {
   state.shockwaves.push({ x, y, age: 0 });
-  const count = Math.min(30, 10 + Math.round(strength / 14));
+  const count = Math.min(36, 12 + Math.round(strength / 12));
   for (let i = 0; i < count; i++) {
     const ang = Math.random() * Math.PI * 2;
     const speed = 40 + Math.random() * 150;
@@ -379,7 +379,7 @@ function spawnImpact(x, y, strength) {
       x, y,
       vx: Math.cos(ang) * speed,
       vy: Math.sin(ang) * speed * 0.8,
-      r: 1.6 + Math.random() * 2.2,
+      r: 2.0 + Math.random() * 2.6,
       age: 0,
       life: 0.45 + Math.random() * 0.35,
       color: 'rgba(255,255,255,A)',
